@@ -1,0 +1,62 @@
+# Эксперимент из ДЗ: как пересобираются :core и :cli после правки внутри реализации :core.
+# BEFORE — коммит перед правкой, AFTER — коммит «Правка :core: ...».
+# Обе сборки — одна и та же команда `./gradlew build --console=plain`, без clean, в одном рабочем каталоге.
+name: build-experiment
+on:
+  push:
+    branches: [hw/repo-analyzer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Find commits
+        run: |
+          AFTER=$(git log --format=%H -1 --grep='^Правка :core')
+          test -n "$AFTER"
+          echo "BEFORE=$(git rev-parse "$AFTER^")" >> "$GITHUB_ENV"
+          echo "AFTER=$AFTER" >> "$GITHUB_ENV"
+      - name: Build 1 — before the edit
+        run: |
+          git checkout --quiet --detach "$BEFORE"
+          ./gradlew build --console=plain | tee build-1-before.log
+      - name: Apply the edit (only core/src/main)
+        run: |
+          git checkout "$AFTER" -- core/src/main
+          git diff --cached --stat
+          git diff --cached
+      - name: Build 2 — same command after the edit, no clean
+        run: ./gradlew build --console=plain | tee build-2-after.log
+      - name: Diagnostics — why each compile task ran (repeat the edit with --info)
+        run: |
+          git checkout "$BEFORE" -- core/src/main
+          ./gradlew build -q
+          git checkout "$AFTER" -- core/src/main
+          ./gradlew :cli:compileKotlin --info --console=plain > info.log
+          grep -E "Task :(core|cli):compileKotlin|has changed|up-to-date|Incremental compilation|recompil|compiled" info.log | tee info-summary.log || true
+      - name: Summary
+        run: |
+          {
+            echo "### compileKotlin statuses"
+            echo "BEFORE=\`$BEFORE\`  AFTER=\`$AFTER\`"
+            echo '```'
+            echo "--- build 1 (before)"; grep -E "> Task :(core|cli):compileKotlin" build-1-before.log
+            echo "--- build 2 (after the edit, no clean)"; grep -E "> Task :(core|cli):compileKotlin" build-2-after.log
+            echo '```'
+            echo "### --info for :cli:compileKotlin"
+            echo '```'; cat info-summary.log; echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-experiment-logs
+          path: '*.log'
