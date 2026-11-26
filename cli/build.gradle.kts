@@ -1,3 +1,4 @@
+// :cli — точка входа: аргументы, вывод отчётов и код завершения. Расчёты берёт из :core.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     application
@@ -9,6 +10,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core"))
+
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit.jupiter)
