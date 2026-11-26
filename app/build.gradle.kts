@@ -16,12 +16,13 @@ dependencies {
 }
 
 application {
-    mainClass.set("analyzer.MainKt")
+    mainClass.set("analyzer.cli.MainKt")
     applicationName = "repo-analyzer"
 }
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("repo.root", rootProject.projectDir.absolutePath)
     testLogging { events("passed", "skipped", "failed") }
 }
 

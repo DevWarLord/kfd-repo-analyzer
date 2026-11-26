@@ -24,6 +24,9 @@ jobs:
       - name: Build and tests (Windows)
         if: runner.os == 'Windows'
         run: .\gradlew.bat --no-daemon build --console=plain
+      - name: Run analyzer on the four-file sample
+        if: runner.os != 'Windows' && hashFiles('samples/four-files/**') != ''
+        run: ./gradlew --no-daemon -q --console=plain run --args=samples/four-files
       - uses: actions/upload-artifact@v4
         if: always()
         with:
