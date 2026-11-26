@@ -52,17 +52,10 @@ object RepoAnalyzer {
     fun countLines(file: File): Int = file.useLines { lines -> lines.count() }
 
     /** Число файлов и строк по каждому расширению, расширения по алфавиту. */
-    fun countByExtension(files: List<SourceFile>): List<ExtensionStats> {
-        val fileCounts = sortedMapOf<String, Int>()
-        val lineCounts = sortedMapOf<String, Int>()
-        for (file in files) {
-            fileCounts[file.extension] = (fileCounts[file.extension] ?: 0) + 1
-            lineCounts[file.extension] = (lineCounts[file.extension] ?: 0) + file.lines
-        }
-        return fileCounts.map { (extension, count) ->
-            ExtensionStats(extension, count, lineCounts.getValue(extension))
-        }
-    }
+    fun countByExtension(files: List<SourceFile>): List<ExtensionStats> =
+        files.groupBy { it.extension }
+            .toSortedMap()
+            .map { (extension, group) -> ExtensionStats(extension, group.size, group.sumOf { it.lines }) }
 
     /** Самые длинные файлы: больше строк — выше, при равенстве — по пути по алфавиту. */
     fun longestFiles(files: List<SourceFile>, limit: Int = LONGEST_LIMIT): List<SourceFile> =
